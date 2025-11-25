@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Weather App</title>
+    <style>
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f0f8ff;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+        background-color: white;
+        border-radius: 10px;
+        box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+        padding: 20px;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 20px;
+      }
+      h1 {
+        color: #0077cc;
+        margin-bottom: 5px;
+      }
+      #date {
+        color: #666;
+        font-style: italic;
+      }
+      #search-container {
+        display: flex;
+        margin: 20px 0;
+        justify-content: center;
+      }
+      input[type='text'] {
+        padding: 10px;
+        width: 60%;
+        border: 1px solid #ddd;
+        border-radius: 5px 0 0 5px;
+        font-size: 16px;
+      }
+      button {
+        padding: 10px 20px;
+        background-color: #0077cc;
+        color: white;
+        border: none;
+        border-radius: 0 5px 5px 0;
+        cursor: pointer;
+        font-size: 16px;
+        transition: background-color 0.3s;
+      }
+      button:hover {
+        background-color: #005fa3;
+      }
+      .weather-info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+      }
+      .weather-card {
+        background-color: #f9f9f9;
+        border-radius: 8px;
+        padding: 15px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+      }
+      .main-info {
+        grid-column: span 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .city-temp {
+        font-size: 24px;
+        font-weight: bold;
+      }
+      .weather-icon img {
+        height: 80px;
+        width: auto;
+      }
+      .weather-detail {
+        display: flex;
+        justify-content: space-between;
+      }
+      .label {
+        font-weight: bold;
+        color: #555;
+      }
+      .value {
+        color: #0077cc;
+      }
+      #network-status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        padding: 5px 10px;
+        border-radius: 5px;
+        color: white;
+        z-index: 1000;
+      }
+      .online {
+        background-color: green;
+      }
+      .offline {
+        background-color: red;
+      }
+      @media (max-width: 600px) {
+        .weather-info {
+          grid-template-columns: 1fr;
+        }
+        .main-info {
+          grid-column: span 1;
+          flex-direction: column;
+          text-align: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Live Weather Information</h1>
+        <p id="date"></p>
+      </header>
+
+      <div id="search-container">
+        <input
+          type="text"
+          id="cityInput"
+          placeholder="Enter city name" />
+        <button onclick="getWeather()">Search</button>
+      </div>
+
+      <div class="weather-info">
+        <div class="weather-card main-info">
+          <div class="city-temp">
+            <div id="city">Loading...</div>
+            <div id="temp">--°C</div>
+          </div>
+          <div class="weather-icon">
+            <img
+              id="icon"
+              src=""
+              alt="Weather icon" />
+            <div id="description">Loading...</div>
+          </div>
+        </div>
+
+        <div class="weather-card">
+          <div class="weather-detail">
+            <span class="label">Weather</span>
+            <span
+              class="value"
+              id="main"
+              >--</span
+            >
+          </div>
+        </div>
+
+        <div class="weather-card">
+          <div class="weather-detail">
+            <span class="label">Humidity</span>
+            <span
+              class="value"
+              id="humidity"
+              >--%</span
+            >
+          </div>
+        </div>
+
+        <div class="weather-card">
+          <div class="weather-detail">
+            <span class="label">Pressure</span>
+            <span
+              class="value"
+              id="pressure"
+              >-- hPa</span
+            >
+          </div>
+        </div>
+
+        <div class="weather-card">
+          <div class="weather-detail">
+            <span class="label">Wind Speed</span>
+            <span
+              class="value"
+              id="wind-speed"
+              >-- m/s</span
+            >
+          </div>
+        </div>
+
+        <div class="weather-card">
+          <div class="weather-detail">
+            <span class="label">Wind Direction</span>
+            <span
+              class="value"
+              id="wind-direction"
+              >--°</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="network-status"></div>
+
+    <script>
+      const API_KEY = '4934a8bbf8d6a91dada601bb4880b947';
+
+      // Show current date
+      const today = new Date();
+      const options = {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      };
+      document.getElementById('date').textContent = today.toLocaleDateString(
+        'en-US',
+        options
+      );
+
+      // Update online status indicator
+      function updateOnlineStatus() {
+        const statusElement = document.getElementById('network-status');
+        if (navigator.onLine) {
+          statusElement.textContent = 'Online';
+          statusElement.className = 'online';
+        } else {
+          statusElement.textContent = 'Offline (using cached data)';
+          statusElement.className = 'offline';
+        }
+      }
+
+      // Initialize online status
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+      updateOnlineStatus();
+
+      // Function to get cached weather data
+      function getCachedWeather(city) {
+        const cachedData = localStorage.getItem(`weather_${city}`);
+        if (cachedData) {
+          const { data, timestamp } = JSON.parse(cachedData);
+          // Check if data is still fresh (less than 30 minutes old)
+          if (Date.now() - timestamp < 30 * 60 * 1000) {
+            return data;
+          }
+        }
+        return null;
+      }
+
+      // Function to cache weather data
+      function cacheWeatherData(city, data) {
+        const cacheEntry = {
+          data: data,
+          timestamp: Date.now()
+        };
+        localStorage.setItem(`weather_${city}`, JSON.stringify(cacheEntry));
+      }
+
+      // Function to display weather data
+      function displayWeather(data) {
+        let cityName = data.name;
+        if (cityName.toLowerCase() === 'patan') {
+          cityName = 'Lalitpur';
+        }
+        document.getElementById('city').textContent = cityName;
+        document.getElementById('main').textContent = data.weather[0].main;
+        document.getElementById('description').textContent = data.weather[0].description;
+        document.getElementById('icon').src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+        document.getElementById('temp').textContent = `${Math.round(data.main.temp)}°C`;
+        document.getElementById('pressure').textContent = `${data.main.pressure} hPa`;
+        document.getElementById('humidity').textContent = `${data.main.humidity}%`;
+        document.getElementById('wind-speed').textContent = `${data.wind.speed} m/s`;
+        document.getElementById('wind-direction').textContent = `${data.wind.deg}°`;
+      }
+
+      // Main weather function with caching
+      async function getWeather() {
+        const input = document.getElementById('cityInput').value.trim();
+        const city = input || 'Lalitpur';
+        
+        // First check cache
+        const cachedData = getCachedWeather(city);
+        if (cachedData) {
+          displayWeather(cachedData);
+        }
+
+        // Try to fetch fresh data if online
+        if (navigator.onLine) {
+          try {
+            const response = await fetch(`http://localhost/Prototype2/connection.php?q=${encodeURIComponent(city)}`);
+            if (!response.ok) throw new Error('City not found');
+            const data = await response.json();
+            
+            // Cache the fresh data
+            cacheWeatherData(city, data);
+            
+            // Display the fresh data
+            displayWeather(data);
+          } catch (error) {
+            console.error('Error fetching weather:', error);
+            if (!cachedData) {
+              alert('Could not fetch weather data. Please try again.');
+            }
+          }
+        } else if (!cachedData) {
+          alert('No cached data available while offline');
+        }
+      }
+
+      // Load default weather for Lalitpur on page load
+      window.onload = getWeather;
+    </script>
+  </body>
+</html>
